@@ -1,0 +1,25 @@
+{
+  "type": "module",
+
+  "dependencies": {
+    "@amap/amap-jsapi-loader": "^1.0.1",
+    "axios": "^1.16.1",
+    "cors": "^2.8.5",
+    "express": "^5.2.1",
+    "openai": "^6.37.0",
+    "papaparse": "^5.5.3",
+    "vue": "^3.5.13",
+    "vue-router": "^5.0.6"
+  },
+
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "vite": "^6.2.0"
+  },
+
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env src/server.js"
+  }
+}

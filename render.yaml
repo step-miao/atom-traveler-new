@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: atom-traveler-new
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: VITE_AMAP_KEY
+        sync: false
+      - key: SILICONFLOW_API_KEY
+        sync: false
