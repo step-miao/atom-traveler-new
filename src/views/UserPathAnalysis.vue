@@ -369,9 +369,23 @@ function detectStayPoints(track) {
 }
 
 async function enrichPlaces(track) {
-  const stops = detectStayPoints(track)
-  const locations = await amapLocations(stops)
-  return stops.map((stop, index) => ({
+  const stays = detectStayPoints(track)
+    .filter(stop => stop.source === '停留识别')
+    .sort((a, b) => b.duration_minutes - a.duration_minutes)
+    .slice(0, 4)
+  const routeSamples = samplePoints(track, 8).map(point => ({
+    longitude: point.longitude,
+    latitude: point.latitude,
+    time: point.time,
+    end_time: point.time,
+    duration_minutes: 0,
+    source: '沿线采样（非停留点）',
+  }))
+  const placesByTime = new Map(routeSamples.map(point => [point.time, point]))
+  stays.forEach(stop => placesByTime.set(stop.time, stop))
+  const places = [...placesByTime.values()].sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
+  const locations = await amapLocations(places)
+  return places.map((stop, index) => ({
     ...stop,
     time_local: formatTimeLabel(stop.time),
     end_time_local: formatTimeLabel(stop.end_time),
@@ -430,11 +444,11 @@ function completionFailureResult(trackId, reason) {
 }
 
 function classifyPlace(place) {
-  const text = `${place?.address ?? ''} ${(place?.nearby ?? []).join(' ')} ${(place?.pois ?? []).map(poi => `${poi.name} ${poi.type}`).join(' ')}`
+  const text = `${place?.address ?? ''} ${(place?.nearby ?? []).join(' ')} ${(place?.pois ?? []).map(poi => `${poi.name} ${poi.type} ${poi.business_area ?? ''}`).join(' ')} ${(place?.areas ?? []).map(area => `${area.name} ${area.type}`).join(' ')}`
   const categories = [
-    { purpose: '休闲游览', intent: '可能为休闲游览或户外活动', words: ['公园', '景区', '风景区', '博物馆', '展览馆', '游乐园', '广场'] },
+    { purpose: '购物或商业活动', intent: '轨迹周边有购物或商业设施线索', words: ['商场', '购物中心', '购物广场', '购物服务', '购物', '商业综合体', '商业街', '商业', '百货', '零售', '服装鞋帽', '专卖店', '市场', '超市'] },
     { purpose: '餐饮消费', intent: '可能为餐饮或短暂停留', words: ['餐厅', '饭店', '美食', '咖啡', '茶馆', '小吃', '酒楼'] },
-    { purpose: '购物或商业活动', intent: '可能为购物或商业活动', words: ['商场', '购物', '商业', '市场', '超市', '百货', '步行街'] },
+    { purpose: '休闲游览', intent: '可能为休闲游览或户外活动', words: ['公园', '景区', '风景区', '博物馆', '展览馆', '游乐园'] },
     { purpose: '办公或工作相关活动', intent: '可能与办公或工作相关', words: ['办公区', '写字楼', '科技园', '公司', '办公大厦'] },
     { purpose: '交通接驳', intent: '可能为交通接驳或换乘', words: ['地铁站', '火车站', '高铁站', '汽车站', '机场', '客运站'] },
     { purpose: '校园或学习相关活动', intent: '可能为校园访问或学习相关活动', words: ['大学', '学院', '学校', '校园', '图书馆'] },
@@ -445,6 +459,17 @@ function classifyPlace(place) {
 
 function buildRuleFallback(track, summary) {
   const classified = summary.places.map(classifyPlace)
+  const commercialPlaces = summary.places.filter((place, index) => classified[index]?.match?.purpose === '购物或商业活动')
+  const commercialSampleCount = commercialPlaces.length
+  const commercialNames = [...new Set(commercialPlaces.flatMap(place => [
+    ...(place.nearby ?? []),
+    ...(place.pois ?? []).flatMap(poi => [poi.name, poi.business_area]),
+    ...(place.areas ?? []).map(area => area.name),
+  ]).filter(name => /商场|购物|百货|SKP|零售|商业/.test(name)))].slice(0, 3)
+  const hasCommercialContext = commercialSampleCount >= 2
+    || commercialNames.some(name => /商场|购物中心|购物广场|百货|SKP/.test(name))
+    || summary.places.some(place => (place.areas ?? []).some(area => /商场|购物中心|购物广场|百货|商业综合体/.test(`${area.name} ${area.type}`)))
+  const commercialDwellMinutes = commercialPlaces.reduce((sum, place) => sum + (Number(place.duration_minutes) || 0), 0)
   const counts = new Map()
   classified.forEach((item, index) => {
     const dwellMinutes = Number(summary.places[index].duration_minutes) || 0
@@ -458,14 +483,16 @@ function buildRuleFallback(track, summary) {
   const duration = Number(summary.movement.duration_minutes).toFixed(1)
   const speed = Number(summary.movement.average_speed_kmh).toFixed(1)
   const placeNames = summary.places.flatMap(place => place.nearby?.length ? place.nearby : [place.address]).filter(Boolean)
-  const summaryText = topPurpose && !tied
+  const summaryText = hasCommercialContext
+    ? `轨迹经过商业设施较集中的区域；${commercialSampleCount} 个采样位置附近的高德 POI 显示商场或零售线索${commercialNames.length ? `（如${commercialNames.join('、')}）` : ''}。${commercialDwellMinutes > 0 ? `相关地点附近识别到约 ${commercialDwellMinutes.toFixed(1)} 分钟停留，可能与购物或消费活动有关。` : '未识别到明显停留，不能据此确认进入商场或发生购物。'}`
+    : topPurpose && !tied
     ? `轨迹约 ${duration} 分钟、移动 ${distance} 公里，平均速度约 ${speed} 公里/小时；采样地点名称与“${topPurpose}”相关。该结论仅由地点名称和轨迹统计推测，不能确认真实出行目的。`
     : `轨迹约 ${duration} 分钟、移动 ${distance} 公里，平均速度约 ${speed} 公里/小时；${placeNames.length ? '当前采样地点不足以形成明确的目的指向' : '没有获取到可用的附近地点信息'}，因此无法可靠判断具体出行目的。`
   const weather = [...new Set(summary.weather.map(item => item.condition).filter(Boolean))].join('、')
   return {
     track_id: String(track.track_id),
-    purpose,
-    confidence: topPurpose && !tied && ranked[0][1] >= 2 ? '中' : '低',
+    purpose: hasCommercialContext ? '轨迹周边存在商业活动线索，无法仅凭周边 POI 确认实际购物' : purpose,
+    confidence: hasCommercialContext ? (commercialDwellMinutes > 0 ? '中' : '低') : (topPurpose && !tied && ranked[0][1] >= 2 ? '中' : '低'),
     summary: summaryText,
     occupation_estimate: '单次轨迹无法可靠推断具体职业；需要跨日期、重复出现的作息与地点模式。',
     occupation_evidence: '本次输入仅包含一段出行轨迹及附近地点，证据不足。',
@@ -474,10 +501,14 @@ function buildRuleFallback(track, summary) {
       : ['当前地点和停留时长证据不足以判断本次活动偏好，更不能据此判断长期爱好。'],
     possible_occupation: '无法根据单日轨迹可靠判断具体职业',
     occupation_feasibility: 20,
-    behavior_summary: topPurpose && !tied
+    behavior_summary: hasCommercialContext
+      ? (commercialDwellMinutes > 0 ? `轨迹经过商场或零售设施密集区域，并识别到约 ${commercialDwellMinutes.toFixed(1)} 分钟停留。` : '轨迹经过商场或零售设施密集区域，但没有明显停留记录。')
+      : topPurpose && !tied
       ? `本次活动可能与${topPurpose}有关。`
       : `轨迹约 ${duration} 分钟、移动 ${distance} 公里，具体活动无法确认。`,
-    behavior_preferences: topPurpose && !tied && ranked[0][1] >= 15
+    behavior_preferences: hasCommercialContext
+      ? (commercialDwellMinutes > 0 ? '本次轨迹可能包含购物或商业活动线索；单次记录不足以推断长期偏好。' : '周边商业 POI 只能说明路线经过商圈，缺少停留证据，不能判断实际购物或稳定偏好。')
+      : topPurpose && !tied && ranked[0][1] >= 15
       ? `本次行程存在${topPurpose}线索；单次记录不足以判断长期偏好。`
       : '当前轨迹不足以判断稳定偏好。',
     data_source: {
@@ -633,14 +664,18 @@ function exportBatch() {
     weather: result.data_source?.weather ?? '',
     region: result.data_source?.region ?? '',
   }))
-  const content = exportType.value === 'json' ? JSON.stringify(batchResults.value, null, 2) : Papa.unparse(rows)
-  const mime = exportType.value === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8'
+  const format = exportType.value === 'json' ? 'json' : 'csv'
+  const content = format === 'json' ? JSON.stringify(batchResults.value, null, 2) : `\uFEFF${Papa.unparse(rows)}`
+  const mime = format === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8'
   const url = URL.createObjectURL(new Blob([content], { type: mime }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `user_path_analysis.${exportType.value}`
+  link.download = `user_path_analysis.${format}`
+  link.style.display = 'none'
+  document.body.appendChild(link)
   link.click()
-  URL.revokeObjectURL(url)
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500)
 }
 
 function clearMap() {
@@ -701,13 +736,13 @@ textarea { box-sizing:border-box; display:block; width:100%; min-height:160px; p
 .message { margin:12px 0 0; padding:12px; border:1px solid #a7f3d0; border-radius:9px; background:#ecfdf5; color:#047857; font-size:14px; }
 .message.error { border-color:#fecaca; background:#fff7f7; color:#b42318; }
 .analysis-result { margin-top:14px; padding:15px; border:1px solid #e4ebe7; border-radius:11px; background:#fbfdfc; color:#34433b; line-height:1.55; }
-.result-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.concise-result { display:grid; gap:8px; margin:12px 0 0; padding-left:24px; line-height:1.6; }
+.result-title { display:flex; flex-direction:column; align-items:flex-start; gap:2px; }
+.concise-result { display:grid; gap:2px; margin:5px 0 0; padding-left:20px; line-height:1.6; }
 .concise-result strong { color:#2f5543; }
 .result-badges { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
 .result-title h3 { margin:0; color:#2f8064; font-size:17px; }
 .confidence { padding:3px 8px; border-radius:20px; background:#e9f3ed; color:#2f8064; font-size:12px; white-space:nowrap; }
-.analysis-mode { padding:3px 8px; border-radius:20px; background:#eef2ff; color:#4b5da8; font-size:12px; white-space:nowrap; }
+.analysis-mode { padding:0; color:#52615a; font-size:16px; line-height:1.35; white-space:nowrap; }
 .purpose { margin:12px 0 6px; font-size:15px; }
 .summary { margin:0 0 10px; }
 .inference-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0; }
