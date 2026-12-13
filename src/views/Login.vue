@@ -3,15 +3,24 @@
     <div class="login-card">
       <div class="left">
         <h1>游迹空间</h1>
-        <p>请输入授权密钥进入系统。付费后可获取登录密钥。</p>
+        <p>请输入账号和密码进入系统。</p>
 
         <input
-          v-model="secretKey"
+          v-model.trim="username"
+          type="text"
+          autocomplete="username"
+          placeholder="请输入账号"
+          @keyup.enter="login"
+        />
+        <input
+          v-model="password"
           type="password"
-          placeholder="请输入登录密钥"
+          autocomplete="current-password"
+          placeholder="请输入密码"
+          @keyup.enter="login"
         />
 
-        <button @click="login">登录</button>
+        <button :disabled="busy" @click="login">{{ busy ? '登录中…' : '登录' }}</button>
 
         <div class="platform-intro">
           <h3>平台功能简介</h3>
@@ -51,23 +60,34 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
-
-const secretKey = ref('')
+const username = ref('')
+const password = ref('')
 const errorMsg = ref('')
+const busy = ref(false)
 
-const correctKey = 'Step_miao'
-
-function login() {
-  if (!secretKey.value) {
-    errorMsg.value = '请输入登录密钥'
+async function login() {
+  if (!username.value || !password.value) {
+    errorMsg.value = '请输入账号和密码'
     return
   }
 
-  if (secretKey.value === correctKey) {
-    localStorage.setItem('isLogin', 'true')
-    router.push('/mode-select')
-  } else {
-    errorMsg.value = '密钥错误，请重新输入'
+  errorMsg.value = ''
+  busy.value = true
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: username.value, password: password.value }),
+    })
+    const result = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(result.message || '登录失败，请重试')
+    await router.push('/mode-select')
+    window.alert(`登录成功，欢迎${result.user?.role === 'admin' ? '管理员' : '用户'} ${result.user?.username || username.value}`)
+  } catch (error) {
+    errorMsg.value = error instanceof Error ? error.message : '暂时无法连接服务，请稍后重试'
+    window.alert(errorMsg.value)
+  } finally {
+    busy.value = false
   }
 }
 </script>
@@ -143,9 +163,8 @@ button {
   cursor: pointer;
 }
 
-button:hover {
-  background: #1d4ed8;
-}
+button:hover { background: #1d4ed8; }
+button:disabled { opacity: .65; cursor: wait; }
 
 .error {
   margin-top: 16px;

@@ -35,6 +35,20 @@
         />
       </router-link>
 
+      <router-link to="/path-complete" class="link">
+        <FunctionCard
+          title="残缺路径补全"
+          description="使用训练好的轨迹模型补全缺失 GPS 采样点，支持单条与批量文件处理"
+        />
+      </router-link>
+
+      <router-link to="/user-path-analysis" class="link">
+        <FunctionCard
+          title="用户路径分析"
+          description="结合沿途地点与移动特征，分析可能的出行目的和活动意图"
+        />
+      </router-link>
+
     </div>
   </div>
 </template>

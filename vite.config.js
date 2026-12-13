@@ -8,9 +8,14 @@ export default defineConfig(({ mode }) => {
     plugins: [vue()],
     server: {
       proxy: {
+        '/api/auth': `http://127.0.0.1:${PORT}`,
+        '/api/system': `http://127.0.0.1:${PORT}`,
+        '/api/admin': `http://127.0.0.1:${PORT}`,
         '/api/travel-ai': `http://127.0.0.1:${PORT}`,
         '/api/spot-analysis': `http://127.0.0.1:${PORT}`,
-        '/api/route-plan': `http://127.0.0.1:${PORT}`
+        '/api/route-plan': `http://127.0.0.1:${PORT}`,
+        '/api/path-completion': `http://127.0.0.1:${PORT}`,
+        '/api/trajectory-analysis': `http://127.0.0.1:${PORT}`
       }
     }
   }

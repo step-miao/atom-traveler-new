@@ -7,6 +7,8 @@ import LocationQuery from '../views/LocationQuery.vue'
 import RouteDetail from '../views/RouteDetail.vue'
 import RoutePlan from '../views/RoutePlan.vue'
 import PathRecover from '../views/PathRecover.vue'
+import PathComplete from '../views/PathComplete.vue'
+import UserPathAnalysis from '../views/UserPathAnalysis.vue'
 import TravelHome from '../views/TravelHome.vue'
 import TravelCity from '../views/TravelCity.vue'
 import TravelSpot from '../views/TravelSpot.vue'
@@ -42,6 +44,14 @@ const routes = [
     component: PathRecover
   },
   {
+    path: '/path-complete',
+    component: PathComplete
+  },
+  {
+    path: '/user-path-analysis',
+    component: UserPathAnalysis
+  },
+  {
     path: '/travel',
     component: TravelHome
   },
@@ -61,6 +71,19 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes
+})
+
+router.beforeEach(async to => {
+  if (to.path === '/') return true
+  try {
+    const response = await fetch('/api/auth/me')
+    if (!response.ok) return { path: '/' }
+    const { user, systemEnabled } = await response.json()
+    if (systemEnabled === false && user?.role !== 'admin') return { path: '/', query: { closed: '1' } }
+    return true
+  } catch {
+    return { path: '/' }
+  }
 })
 
 export default router
