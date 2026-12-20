@@ -1,34 +1,55 @@
-CREATE TABLE IF NOT EXISTS sys_user (
+CREATE TABLE IF NOT EXISTS users (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(64) NOT NULL UNIQUE,
-  password VARCHAR(100) NOT NULL,
-  nickname VARCHAR(64),
-  enabled TINYINT NOT NULL DEFAULT 1,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  password_hash VARCHAR(100) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+  academic_access TINYINT NOT NULL DEFAULT 0,
+  academic_access_expires_at TIMESTAMP,
+  token_version INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  created_by BIGINT,
+  updated_by BIGINT
 );
 
-CREATE TABLE IF NOT EXISTS sys_role (
+CREATE TABLE IF NOT EXISTS roles (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   code VARCHAR(32) NOT NULL UNIQUE,
-  name VARCHAR(64) NOT NULL
+  name VARCHAR(64) NOT NULL,
+  description VARCHAR(255)
 );
 
-CREATE TABLE IF NOT EXISTS sys_permission (
+CREATE TABLE IF NOT EXISTS permissions (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   code VARCHAR(64) NOT NULL UNIQUE,
-  name VARCHAR(64) NOT NULL
+  name VARCHAR(64) NOT NULL,
+  category VARCHAR(64),
+  description VARCHAR(255)
 );
 
-CREATE TABLE IF NOT EXISTS sys_user_role (
+CREATE TABLE IF NOT EXISTS user_roles (
   user_id BIGINT NOT NULL,
   role_id BIGINT NOT NULL,
   PRIMARY KEY (user_id, role_id)
 );
 
-CREATE TABLE IF NOT EXISTS sys_role_permission (
+CREATE TABLE IF NOT EXISTS role_permissions (
   role_id BIGINT NOT NULL,
   permission_id BIGINT NOT NULL,
   PRIMARY KEY (role_id, permission_id)
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  operator_user_id BIGINT NOT NULL,
+  target_user_id BIGINT,
+  action VARCHAR(64) NOT NULL,
+  result VARCHAR(16) NOT NULL DEFAULT 'SUCCESS',
+  error_code VARCHAR(64),
+  request_id VARCHAR(128),
+  before_value CLOB,
+  after_value CLOB,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS sys_config (

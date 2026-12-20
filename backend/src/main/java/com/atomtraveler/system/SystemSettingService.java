@@ -10,6 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.concurrent.TimeUnit;
 
+import static net.logstash.logback.argument.StructuredArguments.kv;
+
 /**
  * 系统开放状态：持久化在 sys_config，运行时以 Redis 作为缓存。
  */
@@ -39,7 +41,11 @@ public class SystemSettingService {
                 return "true".equalsIgnoreCase(cached);
             }
         } catch (Exception ex) {
-            log.warn("读取 Redis 系统状态失败，回退到数据库：{}", ex.getMessage());
+            log.warn("system status cache read failed",
+                    kv("module", "system"),
+                    kv("event", "system.cache_error"),
+                    kv("result", "failure"),
+                    kv("error_code", ex.getClass().getSimpleName()));
         }
 
         String stored = configMapper.findValue(CONFIG_KEY);
@@ -57,7 +63,11 @@ public class SystemSettingService {
             configMapper.insert(CONFIG_KEY, value);
         }
         cache(enabled);
-        log.info("管理员更新系统开放状态：enabled={}", enabled);
+        log.info("system status updated",
+                kv("module", "admin"),
+                kv("event", "system.status.updated"),
+                kv("result", "success"),
+                kv("enabled", enabled));
         return enabled;
     }
 
@@ -65,7 +75,11 @@ public class SystemSettingService {
         try {
             redisTemplate.opsForValue().set(REDIS_KEY, Boolean.toString(enabled), 24, TimeUnit.HOURS);
         } catch (Exception ex) {
-            log.warn("写入 Redis 系统状态失败：{}", ex.getMessage());
+            log.warn("system status cache write failed",
+                    kv("module", "system"),
+                    kv("event", "system.cache_error"),
+                    kv("result", "failure"),
+                    kv("error_code", ex.getClass().getSimpleName()));
         }
     }
 }

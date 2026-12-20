@@ -1,6 +1,8 @@
 package com.atomtraveler.trajectory;
 
 import com.atomtraveler.ai.AiService;
+import com.atomtraveler.cache.CacheKeyUtil;
+import com.atomtraveler.cache.RedisCacheService;
 import com.atomtraveler.exception.ApiException;
 import com.atomtraveler.map.AmapService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -13,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -22,8 +25,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import static net.logstash.logback.argument.StructuredArguments.kv;
 
 /**
  * 轨迹分析：高德逆地理编码补充地点信息 + DeepSeek（SiliconFlow）辅助分析 + 规则兜底。
@@ -64,11 +70,23 @@ public class TrajectoryAnalysisService {
     private final ObjectMapper objectMapper;
     private final AiService aiService;
     private final AmapService amapService;
+    private final RedisCacheService cacheService;
 
-    public TrajectoryAnalysisService(ObjectMapper objectMapper, AiService aiService, AmapService amapService) {
+    private static final String REGEO_KEY_VERSION = "v1";
+    private static final int REGEO_SCHEMA_VERSION = 1;
+    private static final Duration REGEO_TTL = Duration.ofHours(24);
+    private static final Duration REGEO_TTL_JITTER = Duration.ofHours(2);
+    /** 上游连接 5s + 读取 15s，锁 TTL 留出 5s 余量。 */
+    private static final Duration REGEO_LOCK_TTL = Duration.ofSeconds(25);
+
+    public TrajectoryAnalysisService(ObjectMapper objectMapper,
+                                     AiService aiService,
+                                     AmapService amapService,
+                                     RedisCacheService cacheService) {
         this.objectMapper = objectMapper;
         this.aiService = aiService;
         this.amapService = amapService;
+        this.cacheService = cacheService;
     }
 
     public Map<String, Object> analyze(JsonNode body) {
@@ -172,7 +190,8 @@ public class TrajectoryAnalysisService {
                 tracksArray.add(summary);
             }
             payload.set("tracks", tracksArray);
-            String content = aiService.chat(AI_SYSTEM_PROMPT, objectMapper.writeValueAsString(payload), true, 5000);
+            String content = aiService.chat(AI_SYSTEM_PROMPT, objectMapper.writeValueAsString(payload), true, 5000,
+                    Duration.ofSeconds(60));
             JsonNode result = objectMapper.readTree(content == null ? "" : content);
             JsonNode resultList = result.get("results");
             if (resultList == null || !resultList.isArray() || resultList.size() != summaries.size()) {
@@ -239,7 +258,11 @@ public class TrajectoryAnalysisService {
             }
             return response(normalized, false);
         } catch (Exception ex) {
-            log.warn("AI 轨迹分析失败，使用规则兜底：{}", ex.getMessage());
+            log.warn("trajectory analysis fell back to rules",
+                    kv("module", "trajectory-analysis"),
+                    kv("event", "trajectory-analysis.ai_fallback"),
+                    kv("result", "fallback"),
+                    kv("error_code", ex.getClass().getSimpleName()));
             return response(fallbackResults, true);
         }
     }
@@ -311,7 +334,6 @@ public class TrajectoryAnalysisService {
             String address = text(placeholder.get("address"));
             String region = text(placeholder.get("region"));
             String amapStatus = amapService.hasKey() ? "request_failed" : "key_missing";
-            String nearby = placeholder.has("nearby") ? placeholder.get("nearby").toString() : "[]";
             ArrayNode nearbyArray = copyStringArray(placeholder.get("nearby"), 5, 100);
             JsonNode pois = placeholder.path("pois");
             JsonNode areas = placeholder.path("areas");
@@ -319,89 +341,32 @@ public class TrajectoryAnalysisService {
             Double longitude = jsonNumberOrNull(placeholder.get("longitude"));
             Double latitude = jsonNumberOrNull(placeholder.get("latitude"));
             if (amapService.hasKey() && longitude != null && latitude != null) {
-                JsonNode data = amapService.reverseGeocode(longitude, latitude);
-                if (data != null && "1".equals(data.path("status").asText())) {
+                JsonNode regeocode = lookupRegeo(longitude, latitude);
+                if (regeocode != null) {
                     amapStatus = "ok";
-                    JsonNode regeocode = data.path("regeocode");
                     String formattedAddress = regeocode.path("formatted_address").asText("");
                     if (!formattedAddress.isEmpty()) {
                         address = formattedAddress;
                     }
-                    JsonNode component = regeocode.path("addressComponent");
-                    String province = component.path("province").asText("");
-                    String city = component.has("city") && component.get("city").isArray()
-                            ? joinTextArray(component.get("city")) : component.path("city").asText("");
-                    String district = component.path("district").asText("");
-                    String newRegion = joinNonEmpty(province, city, district);
+                    String newRegion = joinNonEmpty(regeocode.path("province").asText(""),
+                            regeocode.path("city").asText(""),
+                            regeocode.path("district").asText(""));
                     if (!newRegion.isEmpty()) {
                         region = newRegion;
                     }
                     if (region.isEmpty() && !address.isEmpty()) {
                         region = slice(address, 80);
                     }
-
-                    ArrayNode newPois = objectMapper.createArrayNode();
-                    ArrayNode newNearby = objectMapper.createArrayNode();
-                    JsonNode regeoPois = regeocode.path("pois");
-                    if (regeoPois.isArray()) {
-                        for (int i = 0; i < Math.min(regeoPois.size(), 5); i++) {
-                            JsonNode poi = regeoPois.get(i);
-                            String name = slice(jsStr(poi.get("name")), 100);
-                            if (name.isEmpty()) {
-                                continue;
-                            }
-                            ObjectNode item = objectMapper.createObjectNode();
-                            item.put("name", name);
-                            item.put("type", slice(jsStr(poi.get("type")), 120));
-                            String businessArea = poi.hasNonNull("businessarea")
-                                    ? poi.get("businessarea").asText()
-                                    : poi.path("businessArea").asText("");
-                            item.put("business_area", slice(businessArea, 100));
-                            item.put("distance_m", numberOrNull(poi.get("distance")));
-                            newPois.add(item);
-                            newNearby.add(name);
-                        }
-                    }
+                    JsonNode newPois = regeocode.path("pois");
                     pois = newPois;
+                    ArrayNode newNearby = objectMapper.createArrayNode();
+                    if (newPois.isArray()) {
+                        for (JsonNode poi : newPois) {
+                            newNearby.add(poi.path("name").asText(""));
+                        }
+                    }
                     nearbyArray = newNearby;
-
-                    ArrayNode newAreas = objectMapper.createArrayNode();
-                    JsonNode aois = regeocode.path("aois");
-                    if (aois.isArray()) {
-                        for (int i = 0; i < Math.min(aois.size(), 3); i++) {
-                            JsonNode area = aois.get(i);
-                            String name = slice(jsStr(area.get("name")), 120);
-                            if (name.isEmpty()) {
-                                continue;
-                            }
-                            ObjectNode item = objectMapper.createObjectNode();
-                            item.put("name", name);
-                            item.put("type", slice(jsStr(area.get("type")), 120));
-                            putNumber(item, "area_m2", numberOrNull(area.get("area")));
-                            putNumber(item, "distance_m", numberOrNull(area.get("distance")));
-                            item.put("source", "AOI");
-                            newAreas.add(item);
-                        }
-                    }
-                    JsonNode rawBusinessAreas = component.has("businessAreas")
-                            ? component.get("businessAreas") : component.get("businessareas");
-                    if (rawBusinessAreas != null && rawBusinessAreas.isArray()) {
-                        for (int i = 0; i < Math.min(rawBusinessAreas.size(), 3); i++) {
-                            JsonNode area = rawBusinessAreas.get(i);
-                            String name = slice(jsStr(area.get("name")), 120);
-                            if (name.isEmpty()) {
-                                continue;
-                            }
-                            ObjectNode item = objectMapper.createObjectNode();
-                            item.put("name", name);
-                            item.put("type", "商圈");
-                            item.putNull("area_m2");
-                            putNumber(item, "distance_m", numberOrNull(area.get("distance")));
-                            item.put("source", "商圈");
-                            newAreas.add(item);
-                        }
-                    }
-                    areas = newAreas;
+                    areas = regeocode.path("areas");
                 }
             }
 
@@ -421,6 +386,138 @@ public class TrajectoryAnalysisService {
             result.add(item);
         }
         return result;
+    }
+
+    /**
+     * 逆地理编码缓存：仅缓存规范化后的地址、行政区、附近 POI、AOI/商圈字段。
+     * Key 参数包含固定 6 位精度经纬度以及 radius、extensions、output。
+     */
+    private JsonNode lookupRegeo(double longitude, double latitude) {
+        Map<String, Object> params = new TreeMap<>();
+        params.put("longitude", String.format(Locale.ROOT, "%.6f", longitude));
+        params.put("latitude", String.format(Locale.ROOT, "%.6f", latitude));
+        params.put("radius", 500);
+        params.put("extensions", "all");
+        params.put("output", "JSON");
+        String digest = CacheKeyUtil.sha256Hex(CacheKeyUtil.canonicalJson(objectMapper, params));
+        String cacheKey = "cache:amap:regeo:" + REGEO_KEY_VERSION + ":" + digest;
+        try {
+            return cacheService.getOrLoad("amap-regeo", cacheKey, REGEO_SCHEMA_VERSION,
+                    REGEO_TTL, REGEO_TTL_JITTER, REGEO_LOCK_TTL,
+                    () -> normalizeRegeo(amapService.reverseGeocodeRaw(longitude, latitude)),
+                    this::hasRegeoContent);
+        } catch (RuntimeException ex) {
+            log.warn("regeo lookup failed",
+                    kv("module", "trajectory-analysis"),
+                    kv("event", "trajectory-analysis.regeo_failed"),
+                    kv("result", "failure"),
+                    kv("error_code", ex.getClass().getSimpleName()));
+            return null;
+        }
+    }
+
+    /**
+     * 把高德逆地理编码响应转换为应用实际使用的精简结构；失败或格式无效返回 null。
+     */
+    private JsonNode normalizeRegeo(JsonNode data) {
+        if (data == null || !"1".equals(data.path("status").asText())) {
+            return null;
+        }
+        JsonNode regeocode = data.path("regeocode");
+        if (!regeocode.isObject()) {
+            return null;
+        }
+        String formattedAddress = slice(regeocode.path("formatted_address").asText(""), 180);
+        JsonNode component = regeocode.path("addressComponent");
+        String province = component.path("province").asText("");
+        String city = component.has("city") && component.get("city").isArray()
+                ? joinTextArray(component.get("city")) : component.path("city").asText("");
+        String district = component.path("district").asText("");
+
+        ArrayNode normalizedPois = objectMapper.createArrayNode();
+        JsonNode regeoPois = regeocode.path("pois");
+        if (regeoPois.isArray()) {
+            for (int i = 0; i < Math.min(regeoPois.size(), 5); i++) {
+                JsonNode poi = regeoPois.get(i);
+                String name = slice(jsStr(poi.get("name")), 100);
+                if (name.isEmpty()) {
+                    continue;
+                }
+                ObjectNode item = objectMapper.createObjectNode();
+                item.put("name", name);
+                item.put("type", slice(jsStr(poi.get("type")), 120));
+                String businessArea = poi.hasNonNull("businessarea")
+                        ? poi.get("businessarea").asText()
+                        : poi.path("businessArea").asText("");
+                item.put("business_area", slice(businessArea, 100));
+                putNumber(item, "distance_m", numberOrNull(poi.get("distance")));
+                normalizedPois.add(item);
+            }
+        }
+
+        ArrayNode normalizedAreas = objectMapper.createArrayNode();
+        JsonNode aois = regeocode.path("aois");
+        if (aois.isArray()) {
+            for (int i = 0; i < Math.min(aois.size(), 3); i++) {
+                JsonNode area = aois.get(i);
+                String name = slice(jsStr(area.get("name")), 120);
+                if (name.isEmpty()) {
+                    continue;
+                }
+                ObjectNode item = objectMapper.createObjectNode();
+                item.put("name", name);
+                item.put("type", slice(jsStr(area.get("type")), 120));
+                putNumber(item, "area_m2", numberOrNull(area.get("area")));
+                putNumber(item, "distance_m", numberOrNull(area.get("distance")));
+                item.put("source", "AOI");
+                normalizedAreas.add(item);
+            }
+        }
+        JsonNode rawBusinessAreas = component.has("businessAreas")
+                ? component.get("businessAreas") : component.get("businessareas");
+        if (rawBusinessAreas != null && rawBusinessAreas.isArray()) {
+            for (int i = 0; i < Math.min(rawBusinessAreas.size(), 3); i++) {
+                JsonNode area = rawBusinessAreas.get(i);
+                String name = slice(jsStr(area.get("name")), 120);
+                if (name.isEmpty()) {
+                    continue;
+                }
+                ObjectNode item = objectMapper.createObjectNode();
+                item.put("name", name);
+                item.put("type", "商圈");
+                item.putNull("area_m2");
+                putNumber(item, "distance_m", numberOrNull(area.get("distance")));
+                item.put("source", "商圈");
+                normalizedAreas.add(item);
+            }
+        }
+
+        ObjectNode normalized = objectMapper.createObjectNode();
+        normalized.put("formatted_address", formattedAddress);
+        normalized.put("province", province);
+        normalized.put("city", city);
+        normalized.put("district", district);
+        normalized.set("pois", normalizedPois);
+        normalized.set("areas", normalizedAreas);
+        return normalized;
+    }
+
+    /**
+     * 空结果不写入缓存（不作为负缓存）。
+     */
+    private boolean hasRegeoContent(JsonNode normalized) {
+        if (normalized == null) {
+            return false;
+        }
+        if (!normalized.path("formatted_address").asText("").isEmpty()
+                || !normalized.path("province").asText("").isBlank()
+                || !normalized.path("city").asText("").isBlank()
+                || !normalized.path("district").asText("").isBlank()) {
+            return true;
+        }
+        JsonNode pois = normalized.path("pois");
+        JsonNode areas = normalized.path("areas");
+        return (pois.isArray() && pois.size() > 0) || (areas.isArray() && areas.size() > 0);
     }
 
     private ObjectNode buildDataSource(ObjectNode summary) {

@@ -2,7 +2,10 @@
   <div class="mode-page">
     <div class="account-bar">
       <span>{{ user?.role === 'admin' ? '管理员' : '用户' }}：{{ user?.username }}</span>
+      <span class="account-state">{{ user?.status === 'ACTIVE' ? '账号正常' : '账号已停用' }}</span>
+      <span class="academic-state">学术模式：{{ academicSummary }}</span>
       <span class="system-state" :class="{ closed: !systemEnabled }">系统{{ systemEnabled ? '开放中' : '已关闭' }}</span>
+      <button v-if="canAdmin" class="admin-button" @click="goAdmin">账号管理</button>
       <button v-if="user?.role === 'admin'" class="system-toggle" :disabled="busy" @click="toggleSystem">
         {{ systemEnabled ? '关闭系统' : '开放系统' }}
       </button>
@@ -12,7 +15,7 @@
     <p>根据不同应用场景进入对应系统模块</p>
 
     <div class="mode-container">
-      <div class="mode-card" @click="goAcademic">
+      <div v-if="canAcademic" class="mode-card" @click="goAcademic">
         <h2>学术模式</h2>
         <p>进入出行轨迹分析，支持地点查询、路线详情、移动轨迹生成、时空轨迹重建和残缺路径补全。</p>
         <button>进入学术模式</button>
@@ -26,24 +29,48 @@
         <button class="travel-mode-btn">进入旅游模式</button>
       </div>
     </div>
+    <p v-if="!canAcademic" class="mode-hint">
+      当前账号未开通学术模式访问权限，如需使用请联系管理员。
+    </p>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { authState, clearAuth, refreshAuth } from '../utils/auth'
 
 const router = useRouter()
-const user = ref(null)
-const systemEnabled = ref(true)
+const user = computed(() => authState.user)
+const systemEnabled = computed(() => authState.systemEnabled)
 const busy = ref(false)
+const canAcademic = computed(() => Boolean(user.value?.permissions?.includes('mode:academic:access')))
+const canAdmin = computed(() => user.value?.role === 'admin'
+  && Boolean(user.value?.permissions?.includes('user:list')))
+const academicSummary = computed(() => {
+  if (!user.value) return '未登录'
+  if (user.value.role === 'admin') return '管理员始终可用'
+  if (user.value.academicAccess) {
+    return user.value.academicAccessExpiresAt
+      ? `有效至 ${formatDateTime(user.value.academicAccessExpiresAt)}`
+      : '永久'
+  }
+  if (user.value.academicAccessExpiresAt) {
+    return `已过期（${formatDateTime(user.value.academicAccessExpiresAt)}）`
+  }
+  return '未开通'
+})
+
+function formatDateTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN', { hour12: false })
+}
 
 onMounted(async () => {
-  const response = await fetch('/api/auth/me')
-  if (!response.ok) return router.replace('/')
-  const data = await response.json()
-  user.value = data.user
-  systemEnabled.value = data.systemEnabled !== false
+  const result = await refreshAuth()
+  if (!result.ok) {
+    router.replace({ path: '/', query: { reason: result.code } })
+  }
 })
 
 async function toggleSystem() {
@@ -56,7 +83,7 @@ async function toggleSystem() {
     })
     const result = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(result.message || '系统状态更新失败。')
-    systemEnabled.value = result.enabled
+    authState.systemEnabled = result.enabled
   } catch (error) {
     alert(error instanceof Error ? error.message : '系统状态更新失败。')
   } finally {
@@ -65,8 +92,17 @@ async function toggleSystem() {
 }
 
 async function logout() {
-  await fetch('/api/auth/logout', { method: 'POST' })
-  router.replace('/')
+  try {
+    const response = await fetch('/api/auth/logout', { method: 'POST' })
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}))
+      throw new Error(result.message || '退出登录失败，请稍后重试。')
+    }
+    clearAuth()
+    router.replace('/')
+  } catch (error) {
+    alert(error instanceof Error ? error.message : '退出登录失败，请稍后重试。')
+  }
 }
 
 function goAcademic() {
@@ -74,6 +110,9 @@ function goAcademic() {
 }
 function goTravelMode() {
   router.push('/travel')
+}
+function goAdmin() {
+  router.push('/admin/users')
 }
 </script>
 
@@ -91,10 +130,14 @@ function goTravelMode() {
   text-align: center;
 }
 
-.account-bar { position: absolute; top: 18px; right: 22px; display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgb(255 255 255 / 88%); box-shadow: 0 3px 14px rgb(31 41 55 / 10%); color: #46594e; font-size: 13px; }
+.account-bar { position: absolute; top: 18px; right: 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 9px 12px; border-radius: 12px; background: rgb(255 255 255 / 88%); box-shadow: 0 3px 14px rgb(31 41 55 / 10%); color: #46594e; font-size: 13px; max-width: calc(100% - 44px); }
 .system-state { color: #26734f; font-weight: 700; }
 .system-state.closed { color: #a3483b; }
+.account-state { color: #4b5b52; }
+.academic-state { color: #6b5a2e; font-weight: 600; }
+.admin-button { padding: 7px 11px; border: 0; border-radius: 7px; background: #345c99; color: #fff; cursor: pointer; }
 .system-toggle,.logout-button { padding: 7px 11px; border: 0; border-radius: 7px; background: #2f6b53; color: #fff; cursor: pointer; }
+.mode-hint { display: inline-block; margin-top: 26px; padding: 10px 18px; border-radius: 999px; background: rgb(255 255 255 / 78%); color: #5b6b60; font-size: 14px; }
 .logout-button { background: #e8eee9; color: #365747; }
 .system-toggle:disabled,.logout-button:disabled { opacity: .65; cursor: wait; }
 

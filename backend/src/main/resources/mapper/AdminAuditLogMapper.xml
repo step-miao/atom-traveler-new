@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atomtraveler.mapper.AdminAuditLogMapper">
+
+    <insert id="insert" parameterType="com.atomtraveler.domain.AdminAuditLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO admin_audit_logs(operator_user_id, target_user_id, action, result,
+                                     error_code, request_id, before_value, after_value)
+        VALUES(#{operatorUserId}, #{targetUserId}, #{action}, #{result},
+               #{errorCode}, #{requestId}, #{beforeValue}, #{afterValue})
+    </insert>
+
+    <sql id="AuditFilters">
+        <where>
+            <if test="targetUserId != null">
+                AND l.target_user_id = #{targetUserId}
+            </if>
+            <if test="targetUsername != null and targetUsername != ''">
+                AND LOWER(tu.username) LIKE CONCAT('%', LOWER(#{targetUsername}), '%')
+            </if>
+            <if test="operatorUserId != null">
+                AND l.operator_user_id = #{operatorUserId}
+            </if>
+            <if test="operatorUsername != null and operatorUsername != ''">
+                AND LOWER(ou.username) LIKE CONCAT('%', LOWER(#{operatorUsername}), '%')
+            </if>
+            <if test="action != null and action != ''">
+                AND l.action = #{action}
+            </if>
+            <if test="from != null">
+                AND l.created_at &gt;= #{from}
+            </if>
+            <if test="to != null">
+                AND l.created_at &lt;= #{to}
+            </if>
+        </where>
+    </sql>
+
+    <select id="findPage" resultType="com.atomtraveler.domain.AdminAuditLog">
+        SELECT l.id, l.operator_user_id, l.target_user_id, l.action, l.result, l.error_code,
+               l.request_id, l.before_value, l.after_value, l.created_at,
+               ou.username AS operator_username, tu.username AS target_username
+        FROM admin_audit_logs l
+        LEFT JOIN users ou ON ou.id = l.operator_user_id
+        LEFT JOIN users tu ON tu.id = l.target_user_id
+        <include refid="AuditFilters"/>
+        ORDER BY l.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM admin_audit_logs l
+        LEFT JOIN users ou ON ou.id = l.operator_user_id
+        LEFT JOIN users tu ON tu.id = l.target_user_id
+        <include refid="AuditFilters"/>
+    </select>
+</mapper>

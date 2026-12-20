@@ -13,6 +13,8 @@
       </button>
     </div>
 
+    <p v-if="deniedMessage" class="denied-banner">{{ deniedMessage }}</p>
+
     <!-- 功能模块 -->
     <div class="module-grid">
 
@@ -69,9 +71,16 @@
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 const router = useRouter()
+const route = useRoute()
+const deniedMessage = computed(() => {
+  if (route.query.denied === 'academic') return '没有学术模式访问权限，请联系管理员开通。'
+  if (route.query.denied === 'admin') return '没有账号管理权限。'
+  return ''
+})
 
 function goBack() {
   router.push('/mode-select')
@@ -96,6 +105,16 @@ function goAITravel() {
   position: relative;
   isolation: isolate;
   padding: 60px;
+}
+
+.denied-banner {
+  margin: -24px 0 28px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #fff4e5;
+  border: 1px solid #f0d2a8;
+  color: #8a5a1f;
+  font-weight: 600;
 }
 
 .travel-home::before {

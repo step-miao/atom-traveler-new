@@ -56,14 +56,39 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { setAuthUser } from '../utils/auth'
 
 const router = useRouter()
+const route = useRoute()
 const username = ref('')
 const password = ref('')
 const errorMsg = ref('')
 const busy = ref(false)
+
+const REASON_MESSAGES = {
+  ACCOUNT_DISABLED: '账号已停用，请联系管理员',
+  SESSION_INVALID: '登录状态已失效，请重新登录',
+  NOT_AUTHENTICATED: '请先登录',
+  AUTH_UNAVAILABLE: '登录状态校验暂不可用，请稍后重试',
+  NETWORK_ERROR: '暂时无法连接服务，请稍后重试',
+  FORBIDDEN: '当前账号没有访问该功能的权限'
+}
+
+onMounted(() => {
+  const reason = String(route.query.reason || '')
+  const message = REASON_MESSAGES[reason]
+  if (message) {
+    errorMsg.value = message
+    window.alert(message)
+    return
+  }
+  if (route.query.closed) {
+    errorMsg.value = '系统当前由管理员关闭，请稍后再试。'
+    window.alert(errorMsg.value)
+  }
+})
 
 async function login() {
   if (!username.value || !password.value) {
@@ -80,7 +105,11 @@ async function login() {
       body: JSON.stringify({ username: username.value, password: password.value }),
     })
     const result = await response.json().catch(() => ({}))
-    if (!response.ok) throw new Error(result.message || '登录失败，请重试')
+    if (!response.ok) {
+      const requestId = result.request_id ? `（请求ID: ${result.request_id}）` : ''
+      throw new Error((result.message || '登录失败，请重试') + requestId)
+    }
+    setAuthUser(result.user, result.systemEnabled)
     await router.push('/mode-select')
     window.alert(`登录成功，欢迎${result.user?.role === 'admin' ? '管理员' : '用户'} ${result.user?.username || username.value}`)
   } catch (error) {
