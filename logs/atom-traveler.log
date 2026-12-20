@@ -1,0 +1,67 @@
+2026-12-20 17:10:32.656 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.1.Final
+2026-12-20 17:10:32.672 [main] INFO  c.a.AtomTravelerApplication - Starting AtomTravelerApplication using Java 21.0.8 with PID 32588 (D:\java_qm\atom-traveler-new-main\backend\target\classes started by 29697 in D:\java_qm\atom-traveler-new-main)
+2026-12-20 17:10:32.672 [main] INFO  c.a.AtomTravelerApplication - No active profile set, falling back to 1 default profile: "default"
+2026-12-20 17:10:33.183 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-20 17:10:33.184 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-20 17:10:33.207 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 10 ms. Found 0 Redis repository interfaces.
+2026-12-20 17:10:33.688 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-12-20 17:10:33.696 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Initializing ProtocolHandler ["http-nio-8080"]
+2026-12-20 17:10:33.697 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-12-20 17:10:33.697 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.20]
+2026-12-20 17:10:33.745 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2026-12-20 17:10:33.745 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 1037 ms
+2026-12-20 17:10:34.504 [main] INFO  o.s.s.web.DefaultSecurityFilterChain - Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@1df06ecd, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@57927bc9, org.springframework.security.web.context.SecurityContextHolderFilter@60bc308b, org.springframework.security.web.header.HeaderWriterFilter@144440f5, org.springframework.web.filter.CorsFilter@323efafe, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@43f99817, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@2a2798a2, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@32dbca45, org.springframework.security.web.access.ExceptionTranslationFilter@507f47f9, org.springframework.security.web.access.intercept.AuthorizationFilter@2adc1e84]
+2026-12-20 17:10:34.711 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Starting ProtocolHandler ["http-nio-8080"]
+2026-12-20 17:10:34.726 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path ''
+2026-12-20 17:10:34.730 [main] INFO  c.a.AtomTravelerApplication - Started AtomTravelerApplication in 2.496 seconds (process running for 3.095)
+2026-12-20 17:11:48.726 [http-nio-8080-exec-2] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-20 17:11:48.727 [http-nio-8080-exec-2] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-12-20 17:11:48.730 [http-nio-8080-exec-2] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 2 ms
+2026-12-20 17:11:48.887 [http-nio-8080-exec-2] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-12-20 17:11:49.020 [http-nio-8080-exec-2] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@255caeeb
+2026-12-20 17:11:49.022 [http-nio-8080-exec-2] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-12-20 17:11:49.511 [http-nio-8080-exec-2] INFO  com.atomtraveler.web.AuthController - 登录成功：username=user1, role=user
+2026-12-20 17:12:15.198 [http-nio-8080-exec-3] INFO  com.atomtraveler.web.AuthController - 登录成功：username=user1, role=user
+2026-12-20 17:17:03.660 [lettuce-nioEventLoop-4-1] INFO  i.l.core.protocol.CommandHandler - null Unexpected exception during request: java.net.SocketException: Connection reset
+java.net.SocketException: Connection reset
+	at java.base/sun.nio.ch.SocketChannelImpl.throwConnectionReset(SocketChannelImpl.java:401)
+	at java.base/sun.nio.ch.SocketChannelImpl.read(SocketChannelImpl.java:434)
+	at io.netty.buffer.PooledByteBuf.setBytes(PooledByteBuf.java:255)
+	at io.netty.buffer.AbstractByteBuf.writeBytes(AbstractByteBuf.java:1132)
+	at io.netty.channel.socket.nio.NioSocketChannel.doReadBytes(NioSocketChannel.java:357)
+	at io.netty.channel.nio.AbstractNioByteChannel$NioByteUnsafe.read(AbstractNioByteChannel.java:151)
+	at io.netty.channel.nio.NioEventLoop.processSelectedKey(NioEventLoop.java:788)
+	at io.netty.channel.nio.NioEventLoop.processSelectedKeysOptimized(NioEventLoop.java:724)
+	at io.netty.channel.nio.NioEventLoop.processSelectedKeys(NioEventLoop.java:650)
+	at io.netty.channel.nio.NioEventLoop.run(NioEventLoop.java:562)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:997)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+2026-12-20 17:17:03.713 [lettuce-eventExecutorLoop-1-1] INFO  i.l.core.protocol.ConnectionWatchdog - Reconnecting, last destination was /127.0.0.1:6379
+2026-12-20 17:17:03.731 [lettuce-nioEventLoop-4-2] WARN  i.l.core.protocol.ConnectionWatchdog - Cannot reconnect to [127.0.0.1/<unresolved>:6379]: Connection refused: getsockopt: /127.0.0.1:6379
+2026-12-20 17:17:12.801 [lettuce-eventExecutorLoop-1-1] INFO  i.l.core.protocol.ConnectionWatchdog - Reconnecting, last destination was 127.0.0.1/<unresolved>:6379
+2026-12-20 17:17:12.806 [lettuce-nioEventLoop-4-14] INFO  i.l.c.protocol.ReconnectionHandler - Reconnected to 127.0.0.1/<unresolved>:6379
+2026-12-20 17:25:09.297 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.1.Final
+2026-12-20 17:25:09.331 [main] INFO  c.a.AtomTravelerApplication - Starting AtomTravelerApplication using Java 21.0.8 with PID 47216 (D:\java_qm\atom-traveler-new-main\backend\target\classes started by 29697 in D:\java_qm\atom-traveler-new-main)
+2026-12-20 17:25:09.331 [main] INFO  c.a.AtomTravelerApplication - No active profile set, falling back to 1 default profile: "default"
+2026-12-20 17:25:09.804 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Multiple Spring Data modules found, entering strict repository configuration mode
+2026-12-20 17:25:09.806 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Bootstrapping Spring Data Redis repositories in DEFAULT mode.
+2026-12-20 17:25:09.827 [main] INFO  o.s.d.r.c.RepositoryConfigurationDelegate - Finished Spring Data repository scanning in 11 ms. Found 0 Redis repository interfaces.
+2026-12-20 17:25:10.217 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat initialized with port 8080 (http)
+2026-12-20 17:25:10.224 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Initializing ProtocolHandler ["http-nio-8080"]
+2026-12-20 17:25:10.225 [main] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2026-12-20 17:25:10.225 [main] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.20]
+2026-12-20 17:25:10.272 [main] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2026-12-20 17:25:10.272 [main] INFO  o.s.b.w.s.c.ServletWebServerApplicationContext - Root WebApplicationContext: initialization completed in 911 ms
+2026-12-20 17:25:11.027 [main] INFO  o.s.s.web.DefaultSecurityFilterChain - Will secure any request with [org.springframework.security.web.session.DisableEncodeUrlFilter@5b88af70, org.springframework.security.web.context.request.async.WebAsyncManagerIntegrationFilter@2739ecc0, org.springframework.security.web.context.SecurityContextHolderFilter@93f15f6, org.springframework.security.web.header.HeaderWriterFilter@74a5bef0, org.springframework.web.filter.CorsFilter@2932e15f, org.springframework.security.web.savedrequest.RequestCacheAwareFilter@1dfe5dd1, org.springframework.security.web.servletapi.SecurityContextHolderAwareRequestFilter@1fe05fff, org.springframework.security.web.authentication.AnonymousAuthenticationFilter@3d98729a, org.springframework.security.web.access.ExceptionTranslationFilter@5896b9f5, org.springframework.security.web.access.intercept.AuthorizationFilter@41e7a544]
+2026-12-20 17:25:11.233 [main] INFO  o.a.coyote.http11.Http11NioProtocol - Starting ProtocolHandler ["http-nio-8080"]
+2026-12-20 17:25:11.251 [main] INFO  o.s.b.w.e.tomcat.TomcatWebServer - Tomcat started on port 8080 (http) with context path ''
+2026-12-20 17:25:11.256 [main] INFO  c.a.AtomTravelerApplication - Started AtomTravelerApplication in 2.328 seconds (process running for 2.871)
+2026-12-20 17:26:02.334 [http-nio-8080-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-20 17:26:02.335 [http-nio-8080-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Initializing Servlet 'dispatcherServlet'
+2026-12-20 17:26:02.336 [http-nio-8080-exec-1] INFO  o.s.web.servlet.DispatcherServlet - Completed initialization in 1 ms
+2026-12-20 17:26:08.239 [http-nio-8080-exec-3] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2026-12-20 17:26:08.364 [http-nio-8080-exec-3] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@3c2e5bad
+2026-12-20 17:26:08.365 [http-nio-8080-exec-3] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2026-12-20 17:26:08.801 [http-nio-8080-exec-3] INFO  com.atomtraveler.web.AuthController - 登录成功：username=user1, role=user

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atomtraveler.mapper.UserAccountMapper">
+
+    <resultMap id="UserAccountMap" type="com.atomtraveler.domain.UserAccount">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="passwordHash" column="password_hash"/>
+        <result property="status" column="status"/>
+        <result property="academicAccess" column="academic_access"/>
+        <result property="academicAccessExpiresAt" column="academic_access_expires_at"/>
+        <result property="tokenVersion" column="token_version"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="updatedBy" column="updated_by"/>
+    </resultMap>
+
+    <sql id="UserColumns">
+        id, username, password_hash, status, academic_access, academic_access_expires_at,
+        token_version, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="findByUsername" resultMap="UserAccountMap">
+        SELECT <include refid="UserColumns"/>
+        FROM users
+        WHERE LOWER(username) = LOWER(#{username})
+        LIMIT 1
+    </select>
+
+    <select id="findById" resultMap="UserAccountMap">
+        SELECT <include refid="UserColumns"/>
+        FROM users
+        WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultMap="UserAccountMap">
+        SELECT <include refid="UserColumns"/>
+        FROM users
+        ORDER BY id
+    </select>
+
+    <select id="findRoleCodesByUserId" resultType="string">
+        SELECT r.code
+        FROM roles r
+        JOIN user_roles ur ON ur.role_id = r.id
+        WHERE ur.user_id = #{userId}
+        ORDER BY r.id
+    </select>
+
+    <select id="findPermissionCodesByUserId" resultType="string">
+        SELECT DISTINCT p.code
+        FROM permissions p
+        JOIN role_permissions rp ON rp.permission_id = p.id
+        JOIN user_roles ur ON ur.role_id = rp.role_id
+        WHERE ur.user_id = #{userId}
+        ORDER BY p.code
+    </select>
+
+    <insert id="insertUser" parameterType="com.atomtraveler.domain.UserAccount"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users(username, password_hash, status, academic_access, academic_access_expires_at,
+                          token_version, created_by, updated_by)
+        VALUES(#{username}, #{passwordHash}, #{status}, #{academicAccess}, #{academicAccessExpiresAt},
+               #{tokenVersion}, #{createdBy}, #{updatedBy})
+    </insert>
+
+    <insert id="insertUserRole">
+        INSERT INTO user_roles(user_id, role_id)
+        SELECT #{userId}, id FROM roles WHERE code = #{roleCode}
+    </insert>
+
+    <update id="updateAcademicAccess">
+        UPDATE users
+        SET academic_access = #{academicAccess},
+            academic_access_expires_at = #{expiresAt},
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE users
+        SET status = #{status},
+            token_version = token_version + 1,
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE users
+        SET password_hash = #{passwordHash},
+            token_version = token_version + 1,
+            updated_by = #{updatedBy},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <select id="countActiveAdmins" resultType="long">
+        SELECT COUNT(DISTINCT u.id)
+        FROM users u
+        JOIN user_roles ur ON ur.user_id = u.id
+        JOIN roles r ON r.id = ur.role_id
+        WHERE r.code = 'ADMIN' AND u.status = 'ACTIVE'
+    </select>
+</mapper>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atomtraveler.mapper.RoleMapper">
+
+    <select id="findAll" resultType="com.atomtraveler.domain.Role">
+        SELECT id, code, name, description FROM roles ORDER BY id
+    </select>
+
+    <select id="findByCode" resultType="com.atomtraveler.domain.Role">
+        SELECT id, code, name, description FROM roles WHERE code = #{code}
+    </select>
+
+    <select id="findPermissionsByRoleId" resultType="com.atomtraveler.domain.Permission">
+        SELECT p.id, p.code, p.name, p.category, p.description
+        FROM permissions p
+        JOIN role_permissions rp ON rp.permission_id = p.id
+        WHERE rp.role_id = #{roleId}
+        ORDER BY p.id
+    </select>
+</mapper>
