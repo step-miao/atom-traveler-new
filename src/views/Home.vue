@@ -3,7 +3,7 @@
     <router-link to="/mode-select" class="back-btn">
   ← 返回模式选择
 </router-link>
-    <h1>交通数据分析平台</h1>
+    <h1>出行轨迹分析</h1>
 
     <div class="card-container">
 
@@ -23,15 +23,15 @@
 
       <router-link to="/route-plan" class="link">
         <FunctionCard
-          title="路线规划"
-          description="根据经纬度点生成每分钟移动轨迹"
+          title="移动轨迹生成"
+          description="根据起终点坐标和出行方式生成移动轨迹"
         />
       </router-link>
 
       <router-link to="/path-recover" class="link">
         <FunctionCard
-          title="路径恢复"
-          description="根据出发时间、终止时间、起终点恢复移动轨迹"
+          title="时空轨迹重建"
+          description="根据起终点与出行时间重建每分钟移动轨迹"
         />
       </router-link>
 

@@ -3,15 +3,15 @@
     <div class="left-panel">
       <router-link to="/academic" class="back">← 返回首页</router-link>
 
-      <h1>路径恢复</h1>
+      <h1>时空轨迹重建</h1>
       <p class="desc">
-        输入出发时间、终止时间、起点与终点经纬度，再选择速度变化方式，恢复每一分钟的位置。
+        输入起终点经纬度和出行时间，再选择速度变化方式，重建每一分钟的位置轨迹。
       </p>
 
       <div class="section">
         <div class="query-heading">
-          <h2>单条路径恢复</h2>
-          <button type="button" class="query-action" @click="recoverPath">恢复路径</button>
+          <h2>单条时空轨迹重建</h2>
+          <button type="button" class="query-action" @click="recoverPath">重建轨迹</button>
         </div>
 
         <div class="time-fields">
@@ -147,7 +147,7 @@ speed[i] = boundedAdjust(speed[i], routeAverageSpeed)</code></pre>
 
       <div v-if="recoverResult" class="result">
         <div class="result-heading">
-          <h3>恢复结果</h3>
+          <h3>轨迹重建结果</h3>
           <button
             v-if="minutePoints.length > 1"
             type="button"
@@ -168,7 +168,7 @@ speed[i] = boundedAdjust(speed[i], routeAverageSpeed)</code></pre>
           <h3 id="speed-chart-title">速度变化折线图</h3>
           <button type="button" class="chart-close" aria-label="关闭速度折线图" @click="closeSpeedChartDialog">×</button>
         </div>
-        <div class="speed-chart" role="img" aria-label="单条路径恢复速度折线图">
+        <div class="speed-chart" role="img" aria-label="单条时空轨迹重建速度折线图">
           <div class="chart-title">逐分钟速度变化 <span>km/h</span></div>
           <svg viewBox="0 0 640 260" preserveAspectRatio="none" aria-hidden="true">
             <line v-for="tick in speedChartTicks" :key="`grid-${tick}`" x1="54" :y1="speedChartY(tick)" x2="620" :y2="speedChartY(tick)" class="chart-grid" />
@@ -208,8 +208,8 @@ speed[i] = boundedAdjust(speed[i], routeAverageSpeed)</code></pre>
 
       <div class="section">
       <div class="query-heading batch-heading">
-        <h2>批量路径恢复</h2>
-        <button type="button" class="query-action" @click="batchRecover">批量恢复</button>
+        <h2>批量时空轨迹重建</h2>
+        <button type="button" class="query-action" @click="batchRecover">批量重建</button>
         <button type="button" class="file-help-button" @click="fileHelpDialog.showModal()">查看输入/输出文件详情</button>
       </div>
 
@@ -237,7 +237,7 @@ speed[i] = boundedAdjust(speed[i], routeAverageSpeed)</code></pre>
         </form>
       </dialog>
 
-      <input type="file" accept=".csv" aria-label="上传批量路径恢复文件" @change="handleFileUpload" />
+      <input type="file" accept=".csv" aria-label="上传批量时空轨迹重建文件" @change="handleFileUpload" />
 
       <div v-if="fileName" class="file-result">
         已选择文件：{{ fileName }}
@@ -256,7 +256,7 @@ speed[i] = boundedAdjust(speed[i], routeAverageSpeed)</code></pre>
     </div>
 
     <div v-if="batchRecoverResults.length > 0" class="result batch-table">
-      <h3>批量路径恢复结果</h3>
+      <h3>批量轨迹重建结果</h3>
 
       <div class="table-header">
         <span>轨迹编号</span>
@@ -286,7 +286,7 @@ speed[i] = boundedAdjust(speed[i], routeAverageSpeed)</code></pre>
     </div>
 
     <section class="right-map" aria-labelledby="recover-map-title">
-      <h2 id="recover-map-title">路径恢复地图</h2>
+      <h2 id="recover-map-title">时空轨迹重建地图</h2>
       <div id="recover-map"></div>
     </section>
 

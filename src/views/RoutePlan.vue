@@ -3,14 +3,14 @@
     <div class="left-panel">
       <router-link to="/academic" class="back">← 返回首页</router-link>
 
-      <h1>路线规划</h1>
+      <h1>移动轨迹生成</h1>
       <p class="desc">
-        输入起点和终点的经纬度坐标，系统将调用高德路线规划接口，在右侧地图中绘制行驶路线。
+        输入起点和终点的经纬度坐标并选择出行方式，系统将生成移动路线并在右侧地图展示。
       </p>
 
       <div class="section">
         <div class="query-heading">
-          <h2>经纬度路线规划</h2>
+          <h2>单条移动轨迹生成</h2>
         </div>
         <label class="travel-mode-label" for="route-travel-mode">出行方式</label>
         <select id="route-travel-mode" v-model="travelMode" class="travel-mode-select">
@@ -18,7 +18,7 @@
           <option value="walking">步行</option>
           <option value="cycling">骑自行车</option>
         </select>
-        <button class="coordinate-plan-button" @click="planRoute">规划路线</button>
+        <button class="coordinate-plan-button" @click="planRoute">生成轨迹</button>
 
         <div class="coord-grid">
           <div class="coord-heading">起点经纬度输入</div>
@@ -63,7 +63,7 @@
       </div>
 
       <div v-if="planResult" class="result">
-        <h3>规划结果</h3>
+        <h3>轨迹生成结果</h3>
 
         <p><strong>起点经度：</strong>{{ formatLng(planResult.start.lng) }}</p>
         <p><strong>起点纬度：</strong>{{ formatLat(planResult.start.lat) }}</p>
@@ -100,8 +100,8 @@
 
       <div class="section">
         <div class="query-heading batch-heading">
-          <h2>批量路线规划</h2>
-          <button type="button" class="query-action" @click="batchPlan">批量规划</button>
+          <h2>批量移动轨迹生成</h2>
+          <button type="button" class="query-action" @click="batchPlan">批量生成</button>
           <button type="button" class="file-help-button" @click="fileHelpDialog.showModal()">查看输入/输出文件详情</button>
         </div>
 
@@ -218,25 +218,29 @@ function convertCoordinate(value, direction) {
 }
 
 async function planRoute() {
-  if (!startLng.value || !startLat.value || !endLng.value || !endLat.value) {
-    alert('请完整输入起点和终点经纬度')
-    return
+  const coordinateFields = [
+    { label: '起点经度', value: startLng.value, max: 180 },
+    { label: '起点纬度', value: startLat.value, max: 90 },
+    { label: '终点经度', value: endLng.value, max: 180 },
+    { label: '终点纬度', value: endLat.value, max: 90 },
+  ]
+  for (const field of coordinateFields) {
+    const rawValue = String(field.value ?? '').trim()
+    if (!rawValue) {
+      alert(`${field.label}不能为空，请输入 0–${field.max} 之间的数值。`)
+      return
+    }
+    const magnitude = Number(rawValue)
+    if (!Number.isFinite(magnitude) || magnitude < 0 || magnitude > field.max) {
+      alert(`${field.label}不合法：请输入 0–${field.max} 之间的数值，并通过方向下拉框选择东西经或南北纬。`)
+      return
+    }
   }
 
-    const sLng = convertCoordinate(startLng.value, startLngDir.value)
-    const sLat = convertCoordinate(startLat.value, startLatDir.value)
-    const eLng = convertCoordinate(endLng.value, endLngDir.value)
-    const eLat = convertCoordinate(endLat.value, endLatDir.value)
-
-  if (
-    isNaN(sLng) ||
-    isNaN(sLat) ||
-    isNaN(eLng) ||
-    isNaN(eLat)
-  ) {
-    alert('经纬度格式不正确')
-    return
-  }
+  const sLng = convertCoordinate(startLng.value, startLngDir.value)
+  const sLat = convertCoordinate(startLat.value, startLatDir.value)
+  const eLng = convertCoordinate(endLng.value, endLngDir.value)
+  const eLat = convertCoordinate(endLat.value, endLatDir.value)
 
   try {
     const origin = `${sLng},${sLat}`

@@ -14,7 +14,7 @@
     <div class="mode-container">
       <div class="mode-card" @click="goAcademic">
         <h2>学术模式</h2>
-        <p>进入交通数据分析平台，支持地点查询、路线详情、路线规划和路径恢复。</p>
+        <p>进入出行轨迹分析，支持地点查询、路线详情、移动轨迹生成、时空轨迹重建和残缺路径补全。</p>
         <button>进入学术模式</button>
       </div>
 
