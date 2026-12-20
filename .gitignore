@@ -6,3 +6,7 @@ dist
 ~$*
 .DS_Store
 ._*
+backend/target/
+backend/logs/
+backend/data/
+frontend/.env.local

@@ -18,7 +18,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "src" / "model" / "agent3-weights.json",
+        default=Path(__file__).resolve().parents[1] / "backend" / "src" / "main" / "resources" / "model" / "agent3-weights.json",
     )
     args = parser.parse_args()
 

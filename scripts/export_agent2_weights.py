@@ -7,7 +7,7 @@ import torch
 
 
 source = Path(r"D:\map_trajectory_fixed_model\agent2\artifacts\bigru_variable\bigru_variable_best.pt")
-target = Path(__file__).resolve().parents[1] / "src" / "model" / "agent2-weights.json"
+target = Path(__file__).resolve().parents[1] / "backend" / "src" / "main" / "resources" / "model" / "agent2-weights.json"
 checkpoint = torch.load(source, map_location="cpu", weights_only=False)
 state = {name: tensor.detach().cpu().reshape(-1).tolist() for name, tensor in checkpoint["model_state_dict"].items()}
 payload = {
